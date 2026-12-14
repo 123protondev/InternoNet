@@ -1,0 +1,367 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'WillJackson541@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidPackage(data) {
+      return data.keys().hasAll([
+        'id', 'code', 'name', 'tier', 'downloadMbps', 'uploadMbps',
+        'dataCapGb', 'monthlyPrice', 'slaTarget', 'hardwareIncluded',
+        'description', 'isActive'
+      ])
+      && data.keys().hasOnly([
+        'id', 'code', 'name', 'tier', 'downloadMbps', 'uploadMbps',
+        'dataCapGb', 'monthlyPrice', 'slaTarget', 'hardwareIncluded',
+        'description', 'isActive'
+      ])
+      && isValidId(data.id)
+      && data.code is string && data.code.size() >= 2 && data.code.size() <= 24
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+      && data.tier in ['residential', 'business']
+      && data.downloadMbps is number && data.downloadMbps > 0 && data.downloadMbps <= 100000
+      && data.uploadMbps is number && data.uploadMbps > 0 && data.uploadMbps <= 100000
+      && data.dataCapGb is number && data.dataCapGb >= 0 && data.dataCapGb <= 1000000
+      && data.monthlyPrice is number && data.monthlyPrice > 0 && data.monthlyPrice <= 50000
+      && data.slaTarget is string && data.slaTarget.size() >= 2 && data.slaTarget.size() <= 32
+      && data.hardwareIncluded is string && data.hardwareIncluded.size() >= 2 && data.hardwareIncluded.size() <= 80
+      && data.description is string && data.description.size() >= 5 && data.description.size() <= 240
+      && data.isActive is bool;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+      && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+      && isValidId(data.uid)
+      && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+      && data.role in ['admin', 'noc_engineer']
+      && data.createdAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'accountNumber', 'fullName', 'email', 'phone',
+        'serviceAddress', 'packageId', 'packageName', 'downloadMbps',
+        'uploadMbps', 'dataCapGb', 'monthlyRate', 'status', 'ontSerial',
+        'billingDay', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerUid', 'accountNumber', 'fullName', 'email', 'phone',
+        'serviceAddress', 'packageId', 'packageName', 'downloadMbps',
+        'uploadMbps', 'dataCapGb', 'monthlyRate', 'status', 'ontSerial',
+        'billingDay', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerUid)
+      && data.accountNumber is string && data.accountNumber.size() >= 6 && data.accountNumber.size() <= 32 && data.accountNumber.matches('^SS-[0-9]{4,8}$')
+      && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
+      && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+      && data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 32
+      && data.serviceAddress is string && data.serviceAddress.size() >= 5 && data.serviceAddress.size() <= 200
+      && isValidId(data.packageId)
+      && data.packageName is string && data.packageName.size() >= 2 && data.packageName.size() <= 80
+      && data.downloadMbps is number && data.downloadMbps > 0 && data.downloadMbps <= 100000
+      && data.uploadMbps is number && data.uploadMbps > 0 && data.uploadMbps <= 100000
+      && data.dataCapGb is number && data.dataCapGb >= 0 && data.dataCapGb <= 1000000
+      && data.monthlyRate is number && data.monthlyRate > 0 && data.monthlyRate <= 50000
+      && data.status in ['active', 'suspended', 'pending_install']
+      && data.ontSerial is string && data.ontSerial.size() >= 4 && data.ontSerial.size() <= 40
+      && data.billingDay is number && data.billingDay >= 1 && data.billingDay <= 28
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidUsageRecord(data) {
+      return data.keys().hasAll([
+        'customerId', 'ownerUid', 'date', 'downloadGb', 'uploadGb',
+        'peakMbps', 'avgLatencyMs', 'packetLossPct', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'customerId', 'ownerUid', 'date', 'downloadGb', 'uploadGb',
+        'peakMbps', 'avgLatencyMs', 'packetLossPct', 'createdAt'
+      ])
+      && isValidId(data.customerId)
+      && isValidId(data.ownerUid)
+      && isValidIsoDate(data.date)
+      && data.downloadGb is number && data.downloadGb >= 0 && data.downloadGb <= 50000
+      && data.uploadGb is number && data.uploadGb >= 0 && data.uploadGb <= 50000
+      && data.peakMbps is number && data.peakMbps >= 0 && data.peakMbps <= 100000
+      && data.avgLatencyMs is number && data.avgLatencyMs >= 0 && data.avgLatencyMs <= 5000
+      && data.packetLossPct is number && data.packetLossPct >= 0 && data.packetLossPct <= 100
+      && data.createdAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll([
+        'customerId', 'ownerUid', 'invoiceNumber', 'invoiceType',
+        'billingPeriod', 'issuedDate', 'dueDate', 'status', 'subtotal',
+        'taxAmount', 'totalAmount', 'prorataSummary', 'lineItems',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'customerId', 'ownerUid', 'invoiceNumber', 'invoiceType',
+        'billingPeriod', 'issuedDate', 'dueDate', 'status', 'subtotal',
+        'taxAmount', 'totalAmount', 'prorataSummary', 'lineItems',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.customerId)
+      && isValidId(data.ownerUid)
+      && data.invoiceNumber is string && data.invoiceNumber.size() >= 4 && data.invoiceNumber.size() <= 32
+      && data.invoiceType in ['monthly', 'prorata']
+      && data.billingPeriod is string && data.billingPeriod.size() >= 3 && data.billingPeriod.size() <= 40
+      && isValidIsoDate(data.issuedDate)
+      && isValidIsoDate(data.dueDate)
+      && data.status in ['issued', 'paid', 'credited', 'overdue', 'void']
+      && data.subtotal is number && data.subtotal >= -50000 && data.subtotal <= 50000
+      && data.taxAmount is number && data.taxAmount >= -10000 && data.taxAmount <= 10000
+      && data.totalAmount is number && data.totalAmount >= -60000 && data.totalAmount <= 60000
+      && data.prorataSummary is string && data.prorataSummary.size() <= 240
+      && data.lineItems is list && data.lineItems.size() >= 1 && data.lineItems.size() <= 10
+      && data.lineItems[0] is map
+      && data.lineItems[0].keys().hasAll(['description', 'amount'])
+      && data.lineItems[0].keys().hasOnly(['description', 'amount'])
+      && data.lineItems[0].description is string && data.lineItems[0].description.size() >= 2 && data.lineItems[0].description.size() <= 140
+      && data.lineItems[0].amount is number
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidTicket(data) {
+      return data.keys().hasAll([
+        'customerId', 'ownerUid', 'ticketNumber', 'customerName',
+        'category', 'priority', 'status', 'subject', 'description',
+        'assignedTo', 'resolutionNotes', 'diagnosticNote', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'customerId', 'ownerUid', 'ticketNumber', 'customerName',
+        'category', 'priority', 'status', 'subject', 'description',
+        'assignedTo', 'resolutionNotes', 'diagnosticNote', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.customerId)
+      && isValidId(data.ownerUid)
+      && data.ticketNumber is string && data.ticketNumber.size() >= 4 && data.ticketNumber.size() <= 32
+      && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+      && data.category in ['connection_drop', 'slow_speed', 'hardware', 'billing', 'installation']
+      && data.priority in ['low', 'medium', 'high', 'critical']
+      && data.status in ['open', 'in_progress', 'resolved']
+      && data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 140
+      && data.description is string && data.description.size() >= 5 && data.description.size() <= 1200
+      && data.assignedTo is string && data.assignedTo.size() <= 80
+      && data.resolutionNotes is string && data.resolutionNotes.size() <= 800
+      && data.diagnosticNote is string && data.diagnosticNote.size() <= 200
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Startup connection validation document (non-PII)
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+    }
+
+    // Public ISP packages catalog (non-PII)
+    match /packages/{packageId} {
+      allow get: if isValidId(packageId);
+      allow list: if true;
+      allow create: if isValidId(packageId) && isValidPackage(incoming()) && (
+        isAdmin() ||
+        (
+          isVerified() &&
+          packageId in ['pkg_fiber_150', 'pkg_fiber_500', 'pkg_fiber_1000', 'pkg_biz_2500'] &&
+          incoming().id == packageId &&
+          incoming().isActive == true
+        )
+      );
+      allow update: if isAdmin() && isValidId(packageId) && isValidPackage(incoming());
+      allow delete: if isAdmin() && isValidId(packageId);
+    }
+
+    // Admin registry
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(userId) && isValidAdminUser(incoming()) && incoming().uid == userId;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Customer profiles & active subscriptions (PII restricted)
+    match /customers/{customerId} {
+      allow get: if isSignedIn() && isValidId(customerId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isVerified()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (customerId == request.auth.uid && incoming().ownerUid == request.auth.uid && incoming().status == 'active') ||
+          isAdmin()
+        )
+        && exists(/databases/$(database)/documents/packages/$(incoming().packageId));
+      allow update: if isSignedIn()
+        && isVerified()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().accountNumber == existing().accountNumber
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && exists(/databases/$(database)/documents/packages/$(incoming().packageId))) ||
+          (existing().ownerUid == request.auth.uid && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'serviceAddress', 'updatedAt']) ||
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['packageId', 'packageName', 'downloadMbps', 'uploadMbps', 'dataCapGb', 'monthlyRate', 'updatedAt']) &&
+              exists(/databases/$(database)/documents/packages/$(incoming().packageId))
+            )
+          ))
+        );
+      allow delete: if isAdmin() && isValidId(customerId);
+    }
+
+    // Daily bandwidth telemetry records
+    match /usageRecords/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isVerified()
+        && isValidId(recordId)
+        && isValidUsageRecord(incoming())
+        && incoming().createdAt == request.time
+        && (isAdmin() || incoming().ownerUid == request.auth.uid)
+        && exists(/databases/$(database)/documents/customers/$(incoming().customerId))
+        && (isAdmin() || get(/databases/$(database)/documents/customers/$(incoming().customerId)).data.ownerUid == request.auth.uid);
+      allow update: if isAdmin()
+        && isValidId(recordId)
+        && isValidUsageRecord(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().customerId == existing().customerId
+        && incoming().ownerUid == existing().ownerUid;
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    // Customer invoices & pro-rata adjustments
+    match /invoices/{invoiceId} {
+      allow get: if isSignedIn() && isValidId(invoiceId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isVerified()
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/customers/$(incoming().customerId))
+        && (
+          isAdmin() ||
+          (
+            incoming().ownerUid == request.auth.uid &&
+            get(/databases/$(database)/documents/customers/$(incoming().customerId)).data.ownerUid == request.auth.uid &&
+            incoming().status in ['issued', 'credited']
+          )
+        );
+      allow update: if isSignedIn()
+        && isVerified()
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().customerId == existing().customerId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().invoiceNumber == existing().invoiceNumber
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            existing().status in ['issued', 'overdue'] &&
+            incoming().status == 'paid' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(invoiceId);
+    }
+
+    // Network fault tickets (open -> in_progress -> resolved)
+    match /tickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isVerified()
+        && isValidId(ticketId)
+        && isValidTicket(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/customers/$(incoming().customerId))
+        && (
+          isAdmin() ||
+          (
+            incoming().ownerUid == request.auth.uid &&
+            get(/databases/$(database)/documents/customers/$(incoming().customerId)).data.ownerUid == request.auth.uid &&
+            incoming().status == 'open' &&
+            incoming().assignedTo == '' &&
+            incoming().resolutionNotes == ''
+          )
+        );
+      allow update: if isSignedIn()
+        && isVerified()
+        && isValidId(ticketId)
+        && isValidTicket(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().customerId == existing().customerId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().ticketNumber == existing().ticketNumber
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && (
+            (existing().status == 'open' && incoming().status in ['open', 'in_progress', 'resolved']) ||
+            (existing().status == 'in_progress' && incoming().status in ['in_progress', 'resolved']) ||
+            (existing().status == 'resolved' && incoming().status in ['resolved', 'in_progress'])
+          )) ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            existing().status == 'open' &&
+            incoming().status == 'open' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['priority', 'description', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+  }
+}

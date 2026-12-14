@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "Package": {
+      "title": "ISP Broadband Package",
+      "description": "A fiber broadband service tier offered by InternoNet Fiber.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 24 },
+        "name": { "type": "string", "maxLength": 80 },
+        "tier": { "type": "string", "enum": ["residential", "business"] },
+        "downloadMbps": { "type": "number" },
+        "uploadMbps": { "type": "number" },
+        "dataCapGb": { "type": "number" },
+        "monthlyPrice": { "type": "number" },
+        "slaTarget": { "type": "string", "maxLength": 32 },
+        "hardwareIncluded": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 240 },
+        "isActive": { "type": "boolean" }
+      },
+      "required": [
+        "id",
+        "code",
+        "name",
+        "tier",
+        "downloadMbps",
+        "uploadMbps",
+        "dataCapGb",
+        "monthlyPrice",
+        "slaTarget",
+        "hardwareIncluded",
+        "description",
+        "isActive"
+      ]
+    },
+    "AdminUser": {
+      "title": "Admin Role Assignment",
+      "description": "Trusted administrator or NOC engineer role document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "noc_engineer"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "Customer": {
+      "title": "ISP Customer Account",
+      "description": "Customer profile, active broadband subscription, and CPE hardware assignment.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountNumber": { "type": "string", "maxLength": 32, "pattern": "^SS-[0-9]{4,8}$" },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "serviceAddress": { "type": "string", "maxLength": 200 },
+        "packageId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "packageName": { "type": "string", "maxLength": 80 },
+        "downloadMbps": { "type": "number" },
+        "uploadMbps": { "type": "number" },
+        "dataCapGb": { "type": "number" },
+        "monthlyRate": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "suspended", "pending_install"] },
+        "ontSerial": { "type": "string", "maxLength": 40 },
+        "billingDay": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "accountNumber",
+        "fullName",
+        "email",
+        "phone",
+        "serviceAddress",
+        "packageId",
+        "packageName",
+        "downloadMbps",
+        "uploadMbps",
+        "dataCapGb",
+        "monthlyRate",
+        "status",
+        "ontSerial",
+        "billingDay",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsageRecord": {
+      "title": "Daily Bandwidth Telemetry Record",
+      "description": "Daily aggregated download/upload GB, peak throughput, latency, and packet loss for a customer.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "downloadGb": { "type": "number" },
+        "uploadGb": { "type": "number" },
+        "peakMbps": { "type": "number" },
+        "avgLatencyMs": { "type": "number" },
+        "packetLossPct": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "customerId",
+        "ownerUid",
+        "date",
+        "downloadGb",
+        "uploadGb",
+        "peakMbps",
+        "avgLatencyMs",
+        "packetLossPct",
+        "createdAt"
+      ]
+    },
+    "Invoice": {
+      "title": "Customer Invoice",
+      "description": "Monthly billing statement or mid-month pro-rata package adjustment invoice.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "maxLength": 32 },
+        "invoiceType": { "type": "string", "enum": ["monthly", "prorata"] },
+        "billingPeriod": { "type": "string", "maxLength": 40 },
+        "issuedDate": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "dueDate": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "status": { "type": "string", "enum": ["issued", "paid", "credited", "overdue", "void"] },
+        "subtotal": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "prorataSummary": { "type": "string", "maxLength": 240 },
+        "lineItems": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "customerId",
+        "ownerUid",
+        "invoiceNumber",
+        "invoiceType",
+        "billingPeriod",
+        "issuedDate",
+        "dueDate",
+        "status",
+        "subtotal",
+        "taxAmount",
+        "totalAmount",
+        "prorataSummary",
+        "lineItems",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FaultTicket": {
+      "title": "Network Fault Ticket",
+      "description": "Customer-logged service fault tracked through open, in_progress, and resolved states.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ticketNumber": { "type": "string", "maxLength": 32 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "category": {
+          "type": "string",
+          "enum": ["connection_drop", "slow_speed", "hardware", "billing", "installation"]
+        },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved"] },
+        "subject": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "assignedTo": { "type": "string", "maxLength": 80 },
+        "resolutionNotes": { "type": "string", "maxLength": 800 },
+        "diagnosticNote": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "customerId",
+        "ownerUid",
+        "ticketNumber",
+        "customerName",
+        "category",
+        "priority",
+        "status",
+        "subject",
+        "description",
+        "assignedTo",
+        "resolutionNotes",
+        "diagnosticNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/packages/{packageId}": {
+      "schema": { "$ref": "#/entities/Package" },
+      "description": "Public ISP broadband service plans catalog."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized ISP administrator and NOC engineer role records."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer profiles, active subscriptions, and fiber gateway hardware."
+    },
+    "/usageRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/UsageRecord" },
+      "description": "Daily bandwidth consumption and line-quality telemetry records."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Monthly billing invoices and mid-month pro-rata package adjustment statements."
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/FaultTicket" },
+      "description": "Customer fault tickets managed by NOC engineers through open, in_progress, and resolved stages."
+    }
+  }
+}
